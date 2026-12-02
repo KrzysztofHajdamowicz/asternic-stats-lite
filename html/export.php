@@ -106,14 +106,27 @@ function FancyTable($header,$data,$w)
 }
 }
 
+// Content of a quoted CSV cell. Quotes are doubled, and text that a
+// spreadsheet would run as a formula (agent and queue names come from
+// queue_log) gets a leading apostrophe. Plain numbers are left alone.
+function csv_cell($value)
+{
+	$value = (string)$value;
+	if($value !== '' && !is_numeric($value) && strpbrk($value[0], "=+-@\t\r") !== false) {
+		$value = "'".$value;
+	}
+	return str_replace('"', '""', $value);
+}
+
 function export_csv($header,$data)
 {
 header("Content-Type: application/csv-tab-delimited-table");
-header("Content-disposition: filename=table.csv");
+header("Content-disposition: attachment; filename=table.csv");
+header("X-Content-Type-Options: nosniff");
 
 $linea="";
 foreach($header as $valor) {
-	$linea.="\"$valor\";";
+	$linea.="\"".csv_cell($valor)."\";";
 }
 $linea=substr($linea,0,-1);
 
@@ -122,19 +135,29 @@ print $linea."\r\n";
 foreach($data as $valor) {
 	$linea="";
 	foreach($valor as $subvalor) {
-		$linea.="\"$subvalor\",";
+		$linea.="\"".csv_cell($subvalor)."\",";
 	}
 	$linea=substr($linea,0,-1);
 	print $linea."\r\n";
 }
 }
 
-// Never instantiate objects from user supplied data
-$header = unserialize(rawurldecode($_POST['head'] ?? ''),    ['allowed_classes' => false]);
-$data   = unserialize(rawurldecode($_POST['rawdata'] ?? ''), ['allowed_classes' => false]);
-$width  = unserialize(rawurldecode($_POST['width'] ?? ''),   ['allowed_classes' => false]);
-$title  = unserialize(rawurldecode($_POST['title'] ?? ''),   ['allowed_classes' => false]);
-$cover  = unserialize(rawurldecode($_POST['cover'] ?? ''),   ['allowed_classes' => false]);
+// Only data signed by print_exports() in this session is accepted: request
+// data must never reach unserialize() unchecked.
+$fields = array();
+foreach(array('head','rawdata','width','title','cover') as $name) {
+    $fields[] = is_string($_POST[$name] ?? null) ? $_POST[$name] : '';
+}
+$sig = $_POST['sig'] ?? '';
+$key = $_SESSION['export_key'] ?? '';
+if(!is_string($sig) || !is_string($key) || $key === '' || !hash_equals(export_signature($fields, $key), $sig)) {
+    header('HTTP/1.1 400 Bad Request');
+    exit('Invalid or expired export data. Reload the report and try again.');
+}
+list($header, $data, $width, $title, $cover) = array_map(function($field) {
+    // Never instantiate objects, even from signed data
+    return unserialize(rawurldecode($field), ['allowed_classes' => false]);
+}, $fields);
 
 if(!is_array($header) || !is_array($data) || !is_array($width)) {
     header('HTTP/1.1 400 Bad Request');
