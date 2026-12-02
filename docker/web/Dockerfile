@@ -6,7 +6,7 @@
 # The floating php:8.5-apache tag and the apt-get upgrade below are on
 # purpose: every build (CI uses --pull --no-cache) takes the newest PHP 8.5
 # patch release and the current Debian security updates.
-FROM php:8.5-apache
+FROM php:8.6-apache
 
 RUN apt-get update \
 	&& apt-get upgrade -y \
