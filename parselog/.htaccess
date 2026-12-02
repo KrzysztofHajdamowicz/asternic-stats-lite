@@ -1,3 +1,9 @@
-<Limit GET POST>
-deny from all
-</Limit>
+# Not for the web: parselog.php is run from cron. Denies every request
+# method (a <Limit GET POST> block lets other methods through).
+<IfModule mod_authz_core.c>
+Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+Order allow,deny
+Deny from all
+</IfModule>
