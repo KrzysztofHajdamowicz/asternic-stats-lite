@@ -19,23 +19,18 @@
     <http://www.gnu.org/licenses/>.
 */
 
-if(isset($_POST['List_Queue'])) {
-	$queue="";
-	foreach($_POST['List_Queue'] as $valor) {
-		$queue.=stripslashes($valor).",";
-	}
-	$queue=substr($queue,0,-1);
+// Request values must be of the expected type: an array instead of a string
+// (start[]=x) or the other way round is a TypeError on PHP 8 and, once stored
+// in the session, would break every later page view.
+if(isset($_POST['List_Queue']) && is_array($_POST['List_Queue'])) {
+	$queue=implode(",", array_map('stripslashes', array_filter($_POST['List_Queue'], 'is_string')));
     $_SESSION['QSTATS']['queue']=$queue;
 } else {
 	$queue="'NONE'";
 }
 
-if(isset($_POST['List_Agent'])) {
-    $agent="";
-	foreach($_POST['List_Agent'] as $valor) {
-		$agent.=stripslashes($valor).",";
-	}
-	$agent=substr($agent,0,-1);
+if(isset($_POST['List_Agent']) && is_array($_POST['List_Agent'])) {
+	$agent=implode(",", array_map('stripslashes', array_filter($_POST['List_Agent'], 'is_string')));
     $_SESSION['QSTATS']['agent']=$agent;
 } else {
 	$agent="''";
@@ -50,14 +45,14 @@ if(isset($_POST['queue'])) {
 }
 */
 
-if(isset($_POST['start'])) {
+if(isset($_POST['start']) && is_string($_POST['start']) && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $_POST['start'])) {
    $start = $_POST['start'];
    $_SESSION['QSTATS']['start']=$start;
 } else {
    $start = date('Y-m-d 00:00:00');
 }
 
-if(isset($_POST['end'])) {
+if(isset($_POST['end']) && is_string($_POST['end']) && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $_POST['end'])) {
    $end = $_POST['end'];
    $_SESSION['QSTATS']['end']=$end;
 } else {
@@ -99,6 +94,7 @@ $period          = floor(($elapsed_seconds / 60) / 60 / 24) + 1;
 if(!isset($_SESSION['QSTATS']['start'])) {
 	if(basename($self)<>"index.php") {
 		Header("Location: ./index.php");
+		exit;
 	}
 }
 
