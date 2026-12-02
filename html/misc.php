@@ -65,6 +65,13 @@ function tooltip($texto) {
 }
 
 
+// The export form sends the table back to export.php, which unserializes it.
+// The payload is signed with a per-session key so that export.php only ever
+// unserializes data this application produced, never client-made input.
+function export_signature($fields, $key) {
+    return hash_hmac('sha256', implode('|', $fields), $key);
+}
+
 function print_exports($header_pdf,$data_pdf,$width_pdf,$title_pdf,$cover_pdf) {
 		global $lang;
 		global $language;
@@ -78,6 +85,10 @@ function print_exports($header_pdf,$data_pdf,$width_pdf,$title_pdf,$cover_pdf) {
 		$width_serial = rawurlencode($width_serial);
 		$title_serial = rawurlencode($title_serial);
 		$cover_serial = rawurlencode($cover_serial);
+		if(empty($_SESSION['export_key'])) {
+			$_SESSION['export_key'] = bin2hex(random_bytes(32));
+		}
+		$signature = export_signature(array($head_serial,$data_serial,$width_serial,$title_serial,$cover_serial), $_SESSION['export_key']);
 		echo "<form method='post' action='export.php' class='exports'>\n";
 		echo "<span>".$lang["$language"]['export']."</span>\n";
 		echo "<input type='hidden' name='head' value='".$head_serial."'>\n";
@@ -85,6 +96,7 @@ function print_exports($header_pdf,$data_pdf,$width_pdf,$title_pdf,$cover_pdf) {
 		echo "<input type='hidden' name='width' value='".$width_serial."'>\n";
 		echo "<input type='hidden' name='title' value='".$title_serial."'>\n";
 		echo "<input type='hidden' name='cover' value='".$cover_serial."'>\n";
+		echo "<input type='hidden' name='sig' value='".$signature."'>\n";
 		echo "<button type='submit' name='pdf' value='1'";
 		tooltip($lang["$language"]['pdfhelp']);
 		echo "><img src='images/pdf.gif' alt=''> PDF</button>\n";

@@ -20,6 +20,14 @@
     <http://www.gnu.org/licenses/>.
 */
 
+// Command line only. Under a web server with register_argc_argv enabled the
+// query string becomes $argv, so a request for parselog.php?x+purge would
+// empty the tables.
+if(PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit;
+}
+
 require_once("config.php");
 
 error_reporting(0);
